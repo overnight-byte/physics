@@ -1,0 +1,20 @@
+# Raw 720-frame uncompressed archive (~872 MB) - keep cleaned 96-frame dataset tracked
+data/experiment_1/
+*.zip
+*.7z
+*.rar
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# OS & IDE metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

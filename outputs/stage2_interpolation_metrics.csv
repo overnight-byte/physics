@@ -1,0 +1,7 @@
+﻿Model_Key,Model,R2,MAE,RMSE,Rel_MAE_pct,Max_Abs_Err,Mean_Bias
+Linear_Baseline,普通颜色统计线性回归 (Baseline),0.9969,8.78,10.08,1.27,18.64,1.0
+Physics_Ridge,物理公式辅助线性回归 (Physics-Ridge),0.9949,10.27,13.0,1.48,31.65,-1.74
+RandomForest,随机森林回归 (Random Forest),0.9829,17.97,23.83,2.59,75.76,-4.25
+GBDT,梯度提升树 (Boosting: GBDT),0.9945,10.53,13.53,1.52,38.83,-2.13
+LightGBM,直方图梯度提升 (Boosting: LightGBM),0.9764,20.13,27.96,2.91,98.49,-12.08
+CNN_2D,轻量级卷积网络 (Lightweight 2D-CNN),0.9997,2.16,2.9,0.31,8.82,0.09
