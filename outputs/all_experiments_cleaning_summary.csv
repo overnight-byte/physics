@@ -1,0 +1,10 @@
+﻿experiment_id,specimen_type,specimen_desc,img_width,img_height,mask_ratio,noise_floor,head_dead_frames,tail_dead_frames,active_range,active_frames,tau_mae,kept_frames,keep_ratio_pct
+1,hole_plate_dark,Exp1: 中心圆孔方板 (暗场),595,709,0.851,0.867,0,25,1~695,695,5.0,96,13.3
+2,ring_disk_dark,Exp2: 中心孔圆盘 (暗场),429,405,0.646,1.117,4,4,5~716,712,2.83,164,22.8
+3,ring_disk_bright,Exp3: 中心孔圆盘 (明场),593,583,0.661,0.859,0,18,1~702,702,4.78,73,10.1
+4,solid_disk_bright,Exp4: 实心巴西圆盘 (明场),451,479,0.592,0.684,171,1,172~719,548,5.0,82,11.4
+5,porous_disk_1,Exp5: 随机多孔圆盘 I (暗场),601,601,0.449,0.858,45,13,46~707,662,2.0,57,7.9
+6,porous_disk_2,Exp6: 椭圆多孔圆盘 II (暗场),601,611,0.41,0.925,7,11,8~709,702,2.13,54,7.5
+7,porous_disk_3,Exp7: 非对称多孔圆盘 III (暗场),587,577,0.419,0.849,38,44,39~676,638,2.0,61,8.5
+8,porous_disk_4,Exp8: 中心大孔伴生孔盘 IV (暗场),601,613,0.487,0.855,69,26,70~694,625,2.0,66,9.2
+9,porous_disk_5,Exp9: 环状密排多孔盘 V (暗场),593,601,0.395,0.962,13,14,14~706,693,2.21,66,9.2

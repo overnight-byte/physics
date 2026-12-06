@@ -1,0 +1,7 @@
+﻿Model_Key,Model,R2,MAE_pct,RMSE_pct,P90_Err_pct
+Linear_Baseline,普通颜色线性基线 (Baseline),0.5662,11.33,14.17,23.55
+Physics_Ridge,通用物理特征回归 (Physics-Ridge),0.9197,4.72,6.1,9.87
+RandomForest,随机森林回归 (Random Forest),0.9261,3.99,5.85,9.86
+GBDT,精确梯度提升树 (Boosting: GBDT),0.9312,3.71,5.64,8.4
+LightGBM,直方图梯度提升 (Boosting: LightGBM),0.934,3.84,5.53,8.58
+CNN_2D,通用多通道卷积网络 (Universal 2D-CNN),0.991,1.08,2.05,2.35

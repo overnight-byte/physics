@@ -1,0 +1,7 @@
+﻿Model_Key,Model,Exp1_MAE,Exp2_MAE,Exp3_MAE,Exp4_MAE,Exp5_MAE,Exp6_MAE,Exp7_MAE,Exp8_MAE,Exp9_MAE
+Linear_Baseline,普通颜色线性基线 (Baseline),10.56,7.18,12.79,14.95,12.35,13.43,12.78,10.51,13.54
+Physics_Ridge,通用物理特征回归 (Physics-Ridge),3.84,6.1,2.64,3.45,5.32,9.42,4.77,3.78,2.99
+RandomForest,随机森林回归 (Random Forest),3.85,4.75,6.33,3.83,2.05,4.18,2.51,1.81,5.0
+GBDT,精确梯度提升树 (Boosting: GBDT),3.16,4.99,5.13,3.4,2.12,3.86,2.41,2.56,3.75
+LightGBM,直方图梯度提升 (Boosting: LightGBM),3.97,4.8,4.49,3.09,2.34,3.45,2.81,2.88,4.97
+CNN_2D,通用多通道卷积网络 (Universal 2D-CNN),1.73,0.59,3.1,1.6,0.62,0.5,0.55,0.56,0.37

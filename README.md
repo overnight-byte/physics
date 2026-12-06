@@ -1,80 +1,77 @@
 # 基于机器学习的低成本光弹性载荷识别系统
-**Photoelastic Load Prediction Using Physics-Guided Machine Learning & Lightweight 2D-CNN**
 
-本项目围绕光弹性应力条纹图像开展外加载荷定量反演研究，系统对比了 **普通颜色统计线性回归、物理公式辅助线性回归（Physics-Ridge）、随机森林（Random Forest）、梯度提升树（Boosting: GBDT & LightGBM）以及轻量级卷积神经网络（Lightweight 2D-CNN）** 在**量程内内插标定**、**超量程高载荷外推**及**屏幕背光衰减扰动**三大场景下的精度、鲁棒性与物理适用边界。
+通过光弹性应力条纹图像定量反演外加载荷，系统对比 **物理公式辅助岭回归（Physics-Ridge）、随机森林（Random Forest）、梯度提升树（GBDT / LightGBM）与轻量级卷积神经网络（2D-CNN）** 在量程内标定、超量程外推、光照衰减、跨试样泛化及自建实验台实拍图上的表现。
 
 ---
 
-## 目录结构
+## 一、数据清洗方法与原因
+
+### 1. 为什么要做数据清洗？
+对公开数据集 MultiPolar（`Exp 1 ~ Exp 9`，每组 720 帧，共 **6,480 帧**）逐帧体检后发现了三类严重影响建模的数据问题：
+- **前端加载空行程死帧**：部分实验开始录像时压头尚未接触试样（如实心圆盘 `Exp 4` 前 **171 帧**、多孔盘 `Exp 8` 前 **69 帧**完全静止在零载荷状态），若直接按帧号当标签，会导致上百张相同图像对应不同递增标签；
+- **末尾电机停机死帧**：部分实验到达最大行程后电机已停，但相机仍在继续录（如 `Exp 7` 末尾 **44 帧**、`Exp 1` 末尾 **25 帧**仅剩相机散粒底噪 $\text{MAE}\approx 0.8$），形成“同图异标”脏数据；
+- **相邻帧高度冗余**：连续高速采样下相邻帧变化极小，若不去重且随机划分训练/测试集，会产生严重的相邻帧记忆泄漏。
+
+### 2. 清洗流程（`clean_dataset.py` / `clean_all_experiments.py`）
+1. **掩膜去背景与边缘腐蚀**：加载试样掩膜 `Template.mat` 并向内腐蚀 `3 px`，彻底剔除试样外部背景与边缘衍射抖动；
+2. **`3×3` 高斯平滑抑噪**：滤除传感器单像素散粒底噪，提取真实条纹光强分布；
+3. **首尾静止死帧双向切除**：自动估计各组实验相机底噪基线，扫描相对首帧与末帧的累积掩膜差异，精准切除前端空行程（共剔除 347 帧）与末尾停机段（共剔除 156 帧），重标定真实有效加载区间与无量纲载荷百分比 `normalized_load ∈ [0, 1]`；
+4. **自适应锚点累积差异去重**：按各试样净光学动态范围自适应标定阈值 $\tau_k \in [2.0, 5.0]$（保证 $\tau_k \ge 2.3 \times \text{底噪}$），仅当当前帧相对上一保留锚点帧的掩膜平均绝对差异 $\ge \tau_k$ 时才保留为新锚点，最终将 `6,480` 帧精简为 **719 帧**高辨识度样本。
+
+---
+
+## 二、多物理域特征提取方法
+
+### 1. 为什么不能只用原始像素亮度/颜色均值？
+- **正弦多值歧义**：暗场光强服从 $I_\lambda \propto I_0 \sin^2(\Delta_\lambda/2)$，随载荷增大呈周期性亮暗折叠（灰度均值与载荷相关性仅 $r \approx 0.07$），且明场（$\cos^2$）与暗场（$\sin^2$）趋势完全相反；
+- **背光强度敏感**：原始像素值正比于光源亮度 $I_0$，屏幕变暗会导致特征整体漂移；
+- **白光高阶色散洗白（Washout）**：在高阶条纹区（约 $>5$ 阶），RGB 多波长相位重叠使中心区域对比度衰减发白，未解调的普通像素梯度幅值会随载荷增大反而反向下降。
+
+### 2. 四类核心特征设计（`extract_features.py` / `extract_universal_features.py` / `evaluate_real_experiment.py`）
+1. **光强无关色相与相对色度分布（`hist_*`）**：以试样掩膜内第 95 百分位亮度 $P_{95}$ 归一化相对色度 $(C_{\max}-C_{\min})/P_{95}(V)$，加权统计 8-bin 色相直方图与高饱和条纹占比，刻画白光干涉色序递进并天然免疫光照强弱变化；
+2. **Brewster 归一化条纹空间梯度（`phys_grad_*`）**：依据应力-光学定律 $\|\nabla\Delta\| \propto F$，计算 $P_{95}$ 归一化拮抗色（$R-G, G-B$）空间梯度、正则化色度空间弧长梯度及准单色绿光局部对比度归一化（LCN）梯度；针对多孔圆盘进一步提取自由边界应力集中带与全掩膜高分位（`P75/P90/P95`）力链梯度（9 组试样组内平均相关达 $r = +0.9541$）；
+3. **2D-FFT 空间频谱与网格弦/截线全变分（`phys_freq_*`）**：对试样窗口做去直流与高频滤噪的二维傅里叶变换，提取中高频条纹能量占比与频谱质心；同时计算应力辐射截线或二维网格弦的一维全变分（物理上正比于试样内条纹阶数差 $\Delta N \propto F$）；
+4. **试样几何算子与抗洗白瑞利波数算子（`geo_*` & `phys_k_*`）**：从掩膜提取孔隙比、比周长、平均力链半宽用于跨试样泛化；针对高阶洗白实测圆盘，利用左右自由边界零阶条纹钉扎性质构造**振幅解调瑞利波数算子** $k_{\text{eff}} = \text{RMS}(\partial_x c_{\text{AC}})/\text{RMS}(c_{\text{AC}})$，在数学上约去洗白衰减包络，实测线性相关达 $r = +0.9912$。
+
+---
+
+## 三、目录结构与快速运行
 
 ```text
-├── clean_dataset.py             # 阶段一：光弹性序列掩膜去背景、抑噪与自适应锚点去重清洗脚本
-├── extract_features.py          # 阶段二：42 维多物理域特征工程（RGB/HSV、色相直方图、孔周条纹梯度、2D-FFT 与截线全变分）
-├── train_compare_models.py      # 阶段二：四大家族模型（含双 Boosting）分段交叉验证、超量程外推与光照衰减对比实验
-├── extract_data.py              # 原始压缩包解压辅助脚本（可选）
-├── CONTEXT.md                   # 项目阶段进度与技术路线交接文档
-├── requirements.txt             # Python 依赖清单
-├── docs/
-│   └── STAGE2_REPORT.md         # 阶段二详细实验报告与误差机理分析
-├── data/
-│   └── cleaned_experiment_1/    # 清洗后保留的 96 帧可辨光弹性图像、官方掩膜 Template.mat 及特征表 features_96.csv
-├── models/
-│   ├── tabular_models.pkl       # 预训练表格特征模型集合（Baseline / Physics-Ridge / RF / GBDT / LightGBM）
-│   └── photoelastic_cnn.pt      # 预训练 P95 光强归一化轻量级 2D-CNN 权重
-└── outputs/                     # 数据清洗体检图、特征物理机理图、多模型对比图与 CSV 评估指标表
+├── clean_dataset.py              # 单组实验（Exp 1）去重清洗
+├── clean_all_experiments.py      # 全数据集（Exp 1~9）首尾死帧切除与批量自适应清洗
+├── extract_features.py           # 单试样 42 维多物理域特征提取
+├── train_compare_models.py       # 阶段二：量程内分段内插、超量程外推与光照衰减对比
+├── extract_universal_features.py # 全数据集 44 维几何无关通用物理特征提取
+├── train_all_experiments.py      # 阶段三：9 组异构试样联合建模与多孔试样零样本泛化（LOSO）
+├── evaluate_real_experiment.py   # 阶段四：自建圆盘对压实拍图（实践组）高阶洗白解调与跨设备验证
+├── evaluate_two_point_cv.py      # 自建实测图全部 36 种两点标定交叉验证分析
+├── data/                         # 清洗后 9 组数据集（719 帧）、自建实测图（real_experiment）与特征 CSV
+├── models/                       # 单试样与全数据集 719 帧预训练模型权重（Tabular + 2D-CNN）
+└── outputs/                      # 全部实验诊断图、对比大图与评估指标 CSV
 ```
 
-> 说明：原始未清洗的 720 帧序列目录 `data/experiment_1/`（约 872 MB）已在 `.gitignore` 中忽略；仓库内已完整附带清洗去重后的 96 帧核心数据集 `data/cleaned_experiment_1/`，克隆后可直接运行全部特征提取与建模实验。
-
----
-
-## 快速复现指南
-
-### 1. 安装依赖
 ```bash
 pip install -r requirements.txt
-```
 
-### 2. 运行多物理域特征提取（生成 `features_96.csv` 与特征机理图）
-```bash
+# 1. 单试样内插 / 超量程外推 / 光照衰减实验
 python extract_features.py
-```
-
-### 3. 运行四类模型 + 双 Boosting 全套对比实验
-```bash
-# 完整从头训练所有模型（含 7 折分段留出 CNN 训练）
-python train_compare_models.py
-
-# 快速复现表格特征模型与图表（直接复用已保存的 CNN 预测与权重）
 python train_compare_models.py --reuse-cnn
+
+# 2. 全数据集（9 组异构试样 · 719 帧）联合训练与跨试样 LOSO 泛化
+python extract_universal_features.py
+python train_all_experiments.py
+
+# 3. 自建圆盘对压实拍图（48 ~ 708）跨设备迁移与两点标定交叉验证
+python evaluate_real_experiment.py
+python evaluate_two_point_cv.py
 ```
 
 ---
 
-## 核心实验进展与结论速览
+## 四、核心实验结论速览
 
-### 阶段一：MultiPolar 数据集体检与去重清洗
-- 采用试样掩膜内缩 `3 px` 去除边界伪影、`3×3` 高斯平滑抑制传感器散粒底噪，并以累积掩膜差异阈值 `τ_MAE = 5.0` 自适应抽取显著变化锚点帧；
-- 将原始 `720` 帧冗余序列精简为 **`96` 帧高辨识度保留帧**（`step_001.bmp` ~ `step_693.bmp`），并自动检出、剔除了原始实验末尾 `Step 696 ~ 720` 共 **25 帧加载电机停机静止死帧**。
-
-![数据清洗体检图](outputs/cleaning_diagnostics_curve.png)
-
-### 阶段二：多物理域特征提取与多模型对比（详见 [docs/STAGE2_REPORT.md](docs/STAGE2_REPORT.md)）
-
-1. **物理启发特征消除正弦多值歧义**：原始灰度/RGB 均值受 $I \propto I_0 \sin^2(\Delta/2)$ 周期折叠影响，与载荷相关性极弱（$r = +0.07$）；而基于 Brewster 应力-光学定律提取的孔周内环拮抗色归一化条纹梯度（`phys_grad_opp_p90_inner`）与载荷步线性相关系数达 **$r = +0.9859$**，蝶形瓣截线全变分（`phys_freq_ray_tv_opp`）达 **$r = +0.9658$**。
-2. **量程内整段留出交叉验证（Interpolation，84 帧零相邻泄漏）**：
-   - **Lightweight 2D-CNN（P95 归一化）**：$R^2 = \mathbf{0.9997}$，$\text{MAE} = \mathbf{2.16}$ 步（满量程误差仅 **0.31%**）；
-   - **Physics-Ridge（物理特征线性回归）**：$R^2 = \mathbf{0.9949}$，$\text{MAE} = \mathbf{10.27}$ 步；
-   - **Boosting: GBDT（精确连续分裂）**：$R^2 = \mathbf{0.9945}$，$\text{MAE} = \mathbf{10.53}$ 步，在小样本光学标定集上较随机森林（$\text{MAE} = 17.97$）误差降低 **41.4%**，且优于直方图分箱 `LightGBM`（$\text{MAE} = 20.13$）。
-3. **超量程高载荷外推（Extrapolation，前 75% 训练 → 预测后 25% 高载荷）**：
-   - 随机森林与双 Boosting 树模型均出现严格**叶节点极值封顶失效**（最高预测止步于 $\le 521 \le 526$）；端到端 `2D-CNN` 在未见过的高阶条纹环下发生 **OOD 退化**；
-   - 光照不变模型中唯有 **Physics-Ridge** 成功跨过训练上限外推至 `571.9`，后段斜率放缓定量揭示了**白光高阶色散（Washout）物理上限**。
-4. **屏幕亮度衰减鲁棒性（100% 亮度训练 → 40% 暗屏直接测试）**：
-   - 未归一化 `Linear-Baseline` 误差暴增 **37 倍**（$\text{MAE}: 5.76 \to 216.57, R^2 = -0.60$）；
-   - 归一化方案高度稳健：**2D-CNN** 保持 $\text{MAE} = 4.64$（**0.00 漂移**），**GBDT** 保持 $\text{MAE} = 9.87$（漂移仅 $+0.48$ 步，$R^2 = 0.9960$），**Random Forest** 与 **Physics-Ridge** 均保持 $R^2 \ge 0.990$。
-
-![量程内分段验证对比](outputs/stage2_interpolation_comparison.png)
-
-![超量程外推边界对比](outputs/stage2_extrapolation_comparison.png)
-
-![光照衰减鲁棒性与特征重要度](outputs/stage2_illumination_and_importance.png)
+1. **量程内内插（已知试样构型）**：$P_{95}$ 亮度归一化的 `2D-CNN` 精度最高，单试样满量程误差 **0.31%**（$R^2=0.9997$），9 类异构试样联合训练全局误差 **1.08%**（$R^2=0.9910$）；小样本（$<100$ 帧）下精确分裂 `GBDT` 显著优于 `Random Forest` 与 `LightGBM`，扩充至 719 帧后 `LightGBM` 反超 `Random Forest`。
+2. **光照衰减鲁棒性**：屏幕亮度降至 `40%` 时，未归一化线性基线误差暴增 37 倍失效；物理归一化后的 `2D-CNN`、`GBDT` 与 `Physics-Ridge` 保持 $R^2 \ge 0.990$。
+3. **超量程外推与跨试样零样本泛化**：树模型与 Boosting 超量程严格封顶，`CNN` 在未知几何/高阶区易发生分布外退化；**`Physics-Ridge` 唯一具备跨量程线性外推能力**，配合单帧空载清零（$F=0$ Tare）在 5 组未知多孔圆盘零样本测试中夺冠（平均误差 **9.44%**）。
+4. **自建实测装置验证（`实践` 组：载荷 `48 ~ 708`）**：公开集 719 帧预训练的 `Physics-Ridge` 在实拍高阶洗白圆盘图上（单图严格独立处理）零样本输出线性度达 **$r = 0.9987$**；任选跨度 $\ge 200$ 的两张图做两点标定，其余盲测图平均误差仅 **15.81（满量程的 2.23%）**。
