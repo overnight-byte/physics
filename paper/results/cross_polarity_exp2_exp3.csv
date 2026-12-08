@@ -1,0 +1,7 @@
+﻿Direction,Model,ZeroShot_r,MAE_pct,R2
+Bright(Exp3)->Dark(Exp2),Baseline (Raw),0.8746,30.31,-0.867
+Bright(Exp3)->Dark(Exp2),Physics-Ridge,0.947,8.65,0.785
+Bright(Exp3)->Dark(Exp2),k_bar Only (F=0 Tare),0.5972,58.5,-4.9705
+Dark(Exp2)->Bright(Exp3),Baseline (Raw),-0.1909,33.53,-0.635
+Dark(Exp2)->Bright(Exp3),Physics-Ridge,0.6925,22.93,0.3151
+Dark(Exp2)->Bright(Exp3),k_bar Only (F=0 Tare),0.8844,33.74,-0.7637
