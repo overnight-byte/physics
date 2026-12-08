@@ -19,6 +19,7 @@ VECTOR_FIGS = [
     os.path.join(FIG_DIR, "fig1_physics_washout_kbar.pdf"),
     os.path.join(FIG_DIR, "fig2_ml_boundaries.pdf"),
     os.path.join(FIG_DIR, "fig3_real_disk_validation.pdf"),
+    os.path.join(FIG_DIR, "fig4_photometric_invariance.pdf"),
 ]
 
 
