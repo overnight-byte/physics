@@ -1,0 +1,4 @@
+﻿Config,Exp5_MAE,Exp6_MAE,Exp7_MAE,Exp8_MAE,Exp9_MAE,Mean_MAE_pct,Mean_R2
+Orig_Physics_Ridge (No Tare),16.08,12.14,15.05,23.83,37.43,20.91,0.1089
+Orig_Physics_Ridge (With F=0 Tare),12.36,11.49,4.22,10.13,9.01,9.44,0.798
+Unified_Physics_kbar (With F=0 Tare),9.09,11.47,2.84,9.15,12.79,9.07,0.8109

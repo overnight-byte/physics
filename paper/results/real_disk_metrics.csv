@@ -1,0 +1,5 @@
+﻿Model,LOOCV_R2,LOOCV_MAE,LOOCV_MAE_pct,Extrap_708_Pred,Extrap_MAE
+Scalar_k_flank (W=115),0.9905,15.1,2.13,734.7,40.8
+Transfer_Physics (MultiPolar),0.9907,16.44,2.32,712.8,21.1
+Baseline (Raw RGB/Chroma),0.9934,14.17,2.0,661.7,29.0
+GBDT (Physics Features),0.9256,47.2,6.67,471.8,173.7

@@ -1,7 +1,5 @@
 ﻿Model_Key,Model,Full_Curve_R2,HighLoad_R2,HighLoad_MAE,HighLoad_RMSE,HighLoad_Mean_Bias,Pred_Max_Step,HighLoad_Slope_Corr_r
 Linear_Baseline,普通颜色统计线性回归 (Baseline),0.9946,0.6211,25.3,29.79,23.69,684.2,0.9282
 Physics_Ridge,物理公式辅助线性回归 (Physics-Ridge),0.9628,-1.7202,68.77,79.8,-68.77,571.9,0.6591
-RandomForest,随机森林回归 (Random Forest),0.8483,-10.0625,148.99,160.94,-148.99,495.2,-0.9245
 GBDT,梯度提升树 (Boosting: GBDT),0.6486,-24.7642,224.87,245.6,-224.87,503.5,-0.907
-LightGBM,直方图梯度提升 (Boosting: LightGBM),0.8392,-10.7853,151.45,166.11,-151.45,520.8,-0.8337
 CNN_2D,轻量级卷积网络 (Lightweight 2D-CNN),0.1424,-61.8668,343.23,383.65,-343.23,503.9,-0.9701

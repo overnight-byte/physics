@@ -1,0 +1,4 @@
+﻿Model,Nominal_MAE,Dim_70pct_MAE,Dim_40pct_MAE,Stray_+15_MAE,Stray_+35_MAE,WB_Warm_MAE,WB_Cool_MAE
+Scalar_k_flank (W=115),15.1,15.05,14.82,15.1,15.1,15.07,16.64
+Baseline (Raw RGB/Chroma),14.2,483.8,960.5,303.2,703.4,173.2,92.3
+GBDT (Physics Features),49.4,51.8,51.4,49.4,49.4,46.6,39.2

@@ -1,8 +1,17 @@
-# Raw 720-frame uncompressed archive (~872 MB) - keep cleaned 96-frame dataset tracked
-data/experiment_1/
+# Raw uncompressed MultiPolar sequences & archives (keep cleaned 719-frame dataset tracked)
+data/experiment_*/
 *.zip
 *.7z
 *.rar
+*.tar.gz
+
+# Temporary & Office lock files
+~$*.docx
+*.tmp
+paper/results/_tmp_*
+
+# Stale pickle artifacts (tabular models are refit on the fly)
+*.pkl
 
 # Python cache & virtual environments
 __pycache__/
@@ -12,9 +21,11 @@ __pycache__/
 venv/
 env/
 .pytest_cache/
+.ipynb_checkpoints/
 
 # OS & IDE metadata
 .DS_Store
 Thumbs.db
+desktop.ini
 .vscode/
 .idea/
