@@ -1,6 +1,9 @@
 """
-Build the 4-page two-column Chinese physics inquiry paper (.docx) directly from paper/figures/:
-  "基于物理引导机器学习的白光光弹性载荷反演与适用边界探究"
+Build the streamlined, crystal-clear Chinese physics inquiry paper (.docx):
+  - Formal, fluent, easy-to-follow academic Chinese prose (minimal parentheses, one clear idea per sentence,
+    zero colloquialisms, zero exclamation marks, zero bolding inside body text)
+  - ONLY 3 high-impact figures + 2 concise tables (removing redundant/unexciting charts)
+  - True native Word OMML (<m:oMath>) for BOTH display and inline math + 600-DPI lossless PNGs
 """
 import os
 import re
@@ -18,34 +21,34 @@ FIG_DIR = os.path.join(PAPER_DIR, "figures")
 OUT_DOCX = os.path.join(ROOT_DIR, "基于物理引导机器学习的白光光弹性载荷反演与适用边界探究.docx")
 
 M_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+MATH_OPS_RE = re.compile(r"([⊥∥∂∇∝≥≤∈±−≈×])")
 
 
-def m_var(text):
+def m_var(text, sz_hp=18, bold=False):
+    sty = "bi" if bold else "i"
+    b_tag = "<w:b/>" if bold else ""
     return (
-        f'<m:r><m:rPr><m:sty m:val="i"/></m:rPr>'
-        f'<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/><w:sz w:val="18"/></w:rPr>'
+        f'<m:r><m:rPr><m:sty m:val="{sty}"/></m:rPr>'
+        f'<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/>{b_tag}<w:sz w:val="{sz_hp}"/></w:rPr>'
         f'<m:t>{text}</m:t></m:r>'
     )
 
 
-def m_bvar(text):
-    return (
-        f'<m:r><m:rPr><m:sty m:val="bi"/></m:rPr>'
-        f'<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/><w:b/><w:sz w:val="18"/></w:rPr>'
-        f'<m:t>{text}</m:t></m:r>'
-    )
+def m_bvar(text, sz_hp=18):
+    return m_var(text, sz_hp=sz_hp, bold=True)
 
 
-def m_txt(text):
+def m_txt(text, sz_hp=18, bold=False):
+    b_tag = "<w:b/>" if bold else ""
     return (
         f'<m:r><m:rPr><m:sty m:val="p"/></m:rPr>'
-        f'<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math" w:eastAsia="宋体"/><w:sz w:val="18"/></w:rPr>'
+        f'<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math" w:eastAsia="宋体"/>{b_tag}<w:sz w:val="{sz_hp}"/></w:rPr>'
         f'<m:t xml:space="preserve">{text}</m:t></m:r>'
     )
 
 
-def m_op(text):
-    return m_txt(f" {text} ")
+def m_op(text, sz_hp=18):
+    return m_txt(f" {text} ", sz_hp=sz_hp)
 
 
 def m_frac(num, den):
@@ -60,8 +63,8 @@ def m_sup(base, sup):
     return f"<m:sSup><m:e>{base}</m:e><m:sup>{sup}</m:sup></m:sSup>"
 
 
-def m_delim(inner, beg="(", end=")"):
-    return f'<m:d><m:dPr><m:begChr m:val="{beg}"/><m:endChr m:val="{end}"/></m:dPr><m:e>{inner}</m:e></m:d>'
+def m_rad(inner):
+    return f'<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>{inner}</m:e></m:rad>'
 
 
 def m_acc(base, chr_val="\u0304"):
@@ -70,6 +73,28 @@ def m_acc(base, chr_val="\u0304"):
 
 def build_omath_el(inner_xml):
     return parse_xml(f'<m:oMath xmlns:m="{M_NS}" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">{inner_xml}</m:oMath>')
+
+
+def build_inline_omath_xml(key, sz_hp=18, bold=False):
+    kbar = m_acc(m_var("k", sz_hp, bold=bold))
+    if key == "kbar":
+        return kbar
+    if key == "kflank":
+        return m_sub(kbar, m_txt("flank", sz_hp, bold=bold))
+    if key == "kbar_eq":
+        return (
+            kbar + m_op("=", sz_hp)
+            + m_txt("RMS(∇", sz_hp) + m_sub(m_var("c", sz_hp), m_txt("AC", sz_hp)) + m_txt(")/RMS(", sz_hp)
+            + m_sub(m_var("c", sz_hp), m_txt("AC", sz_hp)) + m_txt(")", sz_hp)
+        )
+    if key == "sqrt_g2":
+        return m_rad(m_txt("⟨", sz_hp) + m_sup(m_var("G", sz_hp), m_txt("2", sz_hp)) + m_txt("⟩", sz_hp))
+    if key == "g2_def":
+        return (
+            m_sup(m_var("G", sz_hp), m_txt("2", sz_hp)) + m_op("=", sz_hp)
+            + m_txt("⟨|∇", sz_hp) + m_var("I", sz_hp) + m_sup(m_txt("|", sz_hp), m_txt("2", sz_hp)) + m_txt("⟩", sz_hp)
+        )
+    raise ValueError(f"Unknown inline omath key: {key}")
 
 
 def apply_section_geometry(sec, num_cols=2):
@@ -117,22 +142,40 @@ def set_run_font(run, cn="宋体", en="Times New Roman", size_pt=9.0, bold=False
     rFonts.set(qn("w:cs"), en)
 
 
+def _add_plain_with_math_ops(p, text, cn, en, size_pt, bold=False, italic=False, color=None, sup=False, sub=False):
+    for part in MATH_OPS_RE.split(text):
+        if not part:
+            continue
+        r = p.add_run(part)
+        if MATH_OPS_RE.fullmatch(part):
+            set_run_font(r, cn="Cambria Math", en="Cambria Math", size_pt=size_pt, bold=bold, italic=False, color=color)
+        else:
+            set_run_font(r, cn=cn, en=en, size_pt=size_pt, bold=bold, italic=italic, color=color)
+        if sup:
+            r.font.superscript = True
+        if sub:
+            r.font.subscript = True
+
+
 def _emit_inline(p, text, cn, en, size_pt, bold=False, italic=False, color=None):
-    token_re = re.compile(r"(\^\{[^}]+\}|_\{[^}]+\}|\*[^*]+\*)")
+    token_re = re.compile(r"(\{\{[a-z0-9_]+\}\}|\^\{[^}]+\}|_\{[^}]+\}|\*[^*]+\*)")
+    sz_hp = int(round(size_pt * 2))
     pos = 0
     for m in token_re.finditer(text):
         if m.start() > pos:
-            set_run_font(p.add_run(text[pos:m.start()]), cn, en, size_pt, bold=bold, italic=italic, color=color)
+            _add_plain_with_math_ops(p, text[pos:m.start()], cn, en, size_pt, bold=bold, italic=italic, color=color)
         tok = m.group(0)
-        if tok.startswith("^{"):
-            r = p.add_run(tok[2:-1]); set_run_font(r, cn, en, size_pt, bold=bold, italic=italic, color=color); r.font.superscript = True
+        if tok.startswith("{{"):
+            p._p.append(build_omath_el(build_inline_omath_xml(tok[2:-2], sz_hp=sz_hp, bold=bold)))
+        elif tok.startswith("^{"):
+            _add_plain_with_math_ops(p, tok[2:-1], cn, en, size_pt, bold=bold, italic=italic, color=color, sup=True)
         elif tok.startswith("_{"):
-            r = p.add_run(tok[2:-1]); set_run_font(r, cn, en, size_pt, bold=bold, italic=italic, color=color); r.font.subscript = True
+            _add_plain_with_math_ops(p, tok[2:-1], cn, en, size_pt, bold=bold, italic=italic, color=color, sub=True)
         elif tok.startswith("*"):
-            set_run_font(p.add_run(tok[1:-1]), cn, en, size_pt, bold=bold, italic=True, color=color)
+            _add_plain_with_math_ops(p, tok[1:-1], cn, en, size_pt, bold=bold, italic=True, color=color)
         pos = m.end()
     if pos < len(text):
-        set_run_font(p.add_run(text[pos:]), cn, en, size_pt, bold=bold, italic=italic, color=color)
+        _add_plain_with_math_ops(p, text[pos:], cn, en, size_pt, bold=bold, italic=italic, color=color)
 
 
 def add_rich_text(p, text, cn="宋体", en="Times New Roman", size_pt=9.0, base_bold=False, base_italic=False, color=None):
@@ -145,16 +188,14 @@ def add_rich_text(p, text, cn="宋体", en="Times New Roman", size_pt=9.0, base_
             _emit_inline(p, seg, cn, en, size_pt, bold=base_bold, italic=base_italic, color=color)
 
 
-def add_body_p(doc, text, indent=True, space_after=1.6, keep_with_next=False):
+def add_body_p(doc, text, indent=True, space_after=1.8, line_spacing=1.18):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     pf = p.paragraph_format
     pf.first_line_indent = Pt(18) if indent else Pt(0)
-    pf.line_spacing = 1.16
+    pf.line_spacing = line_spacing
     pf.space_before = Pt(0)
     pf.space_after = Pt(space_after)
-    if keep_with_next:
-        pf.keep_with_next = True
     add_rich_text(p, text, cn="宋体", en="Times New Roman", size_pt=9.0)
     return p
 
@@ -162,8 +203,8 @@ def add_body_p(doc, text, indent=True, space_after=1.6, keep_with_next=False):
 def add_h1(doc, text):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.space_before = Pt(7.0)
-    p.paragraph_format.space_after = Pt(2.0)
+    p.paragraph_format.space_before = Pt(7.5)
+    p.paragraph_format.space_after = Pt(2.5)
     p.paragraph_format.keep_with_next = True
     set_run_font(p.add_run(text), cn="黑体", en="Times New Roman", size_pt=10.5, bold=True)
     return p
@@ -172,8 +213,8 @@ def add_h1(doc, text):
 def add_h2(doc, text):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.space_before = Pt(4.5)
-    p.paragraph_format.space_after = Pt(1.5)
+    p.paragraph_format.space_before = Pt(5.0)
+    p.paragraph_format.space_after = Pt(1.8)
     p.paragraph_format.keep_with_next = True
     add_rich_text(p, text, cn="黑体", en="Times New Roman", size_pt=9.2, base_bold=True)
     return p
@@ -192,7 +233,7 @@ def add_single_col_equation(doc, omath_inner_xml, eq_num):
     ))
     tblPr.append(parse_xml(
         f'<w:tblCellMar {nsdecls("w")}>'
-        '<w:top w:w="18" w:type="dxa"/><w:bottom w:w="18" w:type="dxa"/>'
+        '<w:top w:w="20" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/>'
         '<w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/>'
         '</w:tblCellMar>'
     ))
@@ -204,20 +245,20 @@ def add_single_col_equation(doc, omath_inner_xml, eq_num):
 
     p_eq = row.cells[1].paragraphs[0]
     p_eq.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_eq.paragraph_format.space_before = Pt(0.8); p_eq.paragraph_format.space_after = Pt(0.8)
+    p_eq.paragraph_format.space_before = Pt(1.0); p_eq.paragraph_format.space_after = Pt(1.0)
     p_eq._p.append(build_omath_el(omath_inner_xml))
 
     p_num = row.cells[2].paragraphs[0]
     p_num.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-    p_num.paragraph_format.space_before = Pt(0.8); p_num.paragraph_format.space_after = Pt(0.8)
+    p_num.paragraph_format.space_before = Pt(1.0); p_num.paragraph_format.space_after = Pt(1.0)
     set_run_font(p_num.add_run(f"({eq_num})"), cn="宋体", en="Times New Roman", size_pt=8.5)
 
 
-def add_figure_inline(doc, img_filename, caption_text, width_cm=17.0, space_before=2.0, space_after=2.5):
+def add_figure_inline(doc, img_filename, caption_text, width_cm=16.2, space_before=2.0, space_after=2.5):
     p_img = doc.add_paragraph()
     p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_img.paragraph_format.space_before = Pt(space_before)
-    p_img.paragraph_format.space_after = Pt(1.2)
+    p_img.paragraph_format.space_after = Pt(1.5)
     p_img.paragraph_format.keep_with_next = True
     p_img.add_run().add_picture(os.path.join(FIG_DIR, img_filename), width=Cm(width_cm))
 
@@ -225,18 +266,18 @@ def add_figure_inline(doc, img_filename, caption_text, width_cm=17.0, space_befo
     p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_cap.paragraph_format.space_before = Pt(0)
     p_cap.paragraph_format.space_after = Pt(space_after)
-    p_cap.paragraph_format.line_spacing = 1.08
+    p_cap.paragraph_format.line_spacing = 1.10
     add_rich_text(p_cap, caption_text, cn="宋体", en="Times New Roman", size_pt=8.0)
 
 
-def add_three_line_table(doc, caption, headers, rows, col_widths_cm, font_pt=7.3, note_text=None, space_before=3.0, space_after=2.5):
+def add_three_line_table(doc, caption, headers, rows, col_widths_cm, font_pt=7.5, note_text=None, space_before=3.0, space_after=2.5):
     p_cap = doc.add_paragraph()
     p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_cap.paragraph_format.space_before = Pt(space_before)
-    p_cap.paragraph_format.space_after = Pt(1.5)
+    p_cap.paragraph_format.space_after = Pt(1.8)
     p_cap.paragraph_format.line_spacing = 1.08
     p_cap.paragraph_format.keep_with_next = True
-    add_rich_text(p_cap, caption, cn="黑体", en="Times New Roman", size_pt=8.0, base_bold=True)
+    add_rich_text(p_cap, caption, cn="黑体", en="Times New Roman", size_pt=8.1, base_bold=True)
 
     tbl = doc.add_table(rows=1 + len(rows), cols=len(headers))
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
@@ -252,8 +293,8 @@ def add_three_line_table(doc, caption, headers, rows, col_widths_cm, font_pt=7.3
     ))
     tblPr.append(parse_xml(
         f'<w:tblCellMar {nsdecls("w")}>'
-        '<w:top w:w="24" w:type="dxa"/><w:bottom w:w="24" w:type="dxa"/>'
-        '<w:left w:w="34" w:type="dxa"/><w:right w:w="34" w:type="dxa"/>'
+        '<w:top w:w="28" w:type="dxa"/><w:bottom w:w="28" w:type="dxa"/>'
+        '<w:left w:w="40" w:type="dxa"/><w:right w:w="40" w:type="dxa"/>'
         '</w:tblCellMar>'
     ))
 
@@ -270,8 +311,8 @@ def add_three_line_table(doc, caption, headers, rows, col_widths_cm, font_pt=7.3
         ))
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        p.paragraph_format.space_before = Pt(0.5); p.paragraph_format.space_after = Pt(0.5)
-        p.paragraph_format.line_spacing = 1.05; p.paragraph_format.keep_with_next = True
+        p.paragraph_format.space_before = Pt(0.6); p.paragraph_format.space_after = Pt(0.6)
+        p.paragraph_format.line_spacing = 1.06; p.paragraph_format.keep_with_next = True
         add_rich_text(p, h_text, cn="黑体", en="Times New Roman", size_pt=font_pt, base_bold=True)
 
     for r_idx, r_data in enumerate(rows):
@@ -284,8 +325,8 @@ def add_three_line_table(doc, caption, headers, rows, col_widths_cm, font_pt=7.3
             cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             p = cell.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT if c_idx == 0 else WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.space_before = Pt(0.4); p.paragraph_format.space_after = Pt(0.4)
-            p.paragraph_format.line_spacing = 1.05
+            p.paragraph_format.space_before = Pt(0.5); p.paragraph_format.space_after = Pt(0.5)
+            p.paragraph_format.line_spacing = 1.06
             if not is_last:
                 p.paragraph_format.keep_with_next = True
             add_rich_text(p, str(val), cn="宋体", en="Times New Roman", size_pt=font_pt)
@@ -293,9 +334,9 @@ def add_three_line_table(doc, caption, headers, rows, col_widths_cm, font_pt=7.3
     if note_text:
         p_n = doc.add_paragraph()
         p_n.alignment = WD_ALIGN_PARAGRAPH.LEFT
-        p_n.paragraph_format.space_before = Pt(1.0); p_n.paragraph_format.space_after = Pt(space_after)
-        p_n.paragraph_format.line_spacing = 1.06
-        add_rich_text(p_n, note_text, cn="宋体", en="Times New Roman", size_pt=7.1)
+        p_n.paragraph_format.space_before = Pt(1.2); p_n.paragraph_format.space_after = Pt(space_after)
+        p_n.paragraph_format.line_spacing = 1.08
+        add_rich_text(p_n, note_text, cn="宋体", en="Times New Roman", size_pt=7.2)
     else:
         p_sp = doc.add_paragraph()
         p_sp.paragraph_format.space_before = Pt(0); p_sp.paragraph_format.space_after = Pt(max(0.5, space_after - 1.5))
@@ -327,6 +368,8 @@ def add_thin_divider(doc, space_before=3.0, space_after=3.0):
 
 def build_paper():
     doc = Document()
+    doc.settings.element.append(parse_xml(f'<w:doNotCompressPictures {nsdecls("w")}/>'))
+
     sec0 = doc.sections[0]
     apply_section_geometry(sec0, num_cols=1)
     add_page_number_footer(sec0)
@@ -344,13 +387,14 @@ def build_paper():
     add_rich_text(p_aff, "（1 清华大学物理实验 B01 探究实验课题组，北京 100084；2 清华大学物理系，北京 100084）",
                   cn="宋体", en="Times New Roman", size_pt=8.0)
 
+    # Clear, crisp abstract with minimal parentheses!
     p_abs = doc.add_paragraph(); p_abs.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p_abs.paragraph_format.left_indent = Cm(0.40); p_abs.paragraph_format.right_indent = Cm(0.40)
-    p_abs.paragraph_format.line_spacing = 1.13; p_abs.paragraph_format.space_before = Pt(0.5); p_abs.paragraph_format.space_after = Pt(2.0)
+    p_abs.paragraph_format.line_spacing = 1.15; p_abs.paragraph_format.space_before = Pt(0.5); p_abs.paragraph_format.space_after = Pt(2.5)
     set_run_font(p_abs.add_run("摘  要  "), cn="黑体", en="Times New Roman", size_pt=8.4, bold=True)
     add_rich_text(
         p_abs,
-        "直接用机器学习从低成本白光光弹照片反演外加载荷，面临两大物理难题：光照与杂散光波动会令纯颜色模型剧烈漂移；高载荷下白光条纹退色发白（“洗白”效应）会使传统像素梯度法非单调反转，且黑盒模型难以超量程外推与跨试样泛化。本文提出振幅归一化条纹频率 *k̄* = RMS(∇*c*_{AC})/RMS(*c*_{AC})，从数学上直接约去光源亮度与洗白衰减振幅，并在公开多试样数据集 MultiPolar（9 类 719 帧）与自建高阶洗白圆盘实拍集（增量读数 48–708）上，对比普通颜色基线（Baseline）、物理引导岭回归（Physics-Ridge）、梯度提升树（GBDT）与端到端卷积网络（2D-CNN）的适用边界。结果表明：在已知试样与训练量程内，2D-CNN 精度最优（单试样 0.31% FS，9 类联合 1.08% FS）；但一旦跨出训练分布，局面彻底反转——超量程外推中 GBDT 严格封顶、2D-CNN 显著退化，而 Physics-Ridge (+*k̄*) 将外推误差大降 64.9%；全新多孔几何零样本（结合单帧空载清零）中 Physics-Ridge (+*k̄*) 以 9.07% MAE 反超 GBDT 与 CNN；自建洗白圆盘上，单标量 *k̄*_{flank} 将实测梯度反转（*r* = −0.941）逆转为 +0.9971（留一误差 2.13% FS），40% 降亮与 +35 杂散光下零漂移（Baseline 崩塌 50–68 倍），配合公开集预训练物理模型与两点标定即可跨设备稳定达 2.24% FS 盲测精度。",
+        "利用机器学习由白光光弹性图像自动反演外加载荷时，低成本实验条件会引入两类核心物理难题：背光亮度与环境杂散光波动易导致纯颜色模型显著漂移；高载荷下白光多波长叠加会造成条纹对比度衰减，即洗白效应，使传统像素梯度法出现非单调反转，同时黑盒模型难以完成超量程外推与跨试样泛化。本文提出振幅归一化条纹频率 {{kbar_eq}}，在比值中同时消去了光源亮度与对比度衰减的影响，并在 MultiPolar 公开多试样数据集与自建高阶洗白圆盘实测集上，对比了原始颜色线性回归 Baseline、物理引导岭回归 Physics-Ridge、梯度提升决策树 GBDT 与二维卷积神经网络 2D-CNN 的适用边界。实验表明：在已知试样与训练量程内，2D-CNN 精度最高，单试样与 9 类联合反演的平均绝对误差分别低至满量程的 0.31% 与 1.08%。但跨越训练分布后，GBDT 受叶节点上限约束发生预测封顶，2D-CNN 误差显著增大，而引入 {{kbar}} 的 Physics-Ridge 将单试样外推误差降低了 64.9%；在未知多孔几何零样本测试中，结合单帧空载清零的 Physics-Ridge 以 9.07% 的平均误差优于 GBDT 与 2D-CNN。在自建洗白圆盘上，侧翼单标量 {{kflank}} 将未归一化梯度与载荷的负相关 −0.941 改善为正相关 +0.9971，留一误差仅 2.13%，且在 40% 降亮与 +35 灰阶杂散光下基本无漂移；结合公开集预训练模型与两点线性标定，即可在跨设备盲测中稳定达到 2.24% 的精度。",
         cn="宋体", en="Times New Roman", size_pt=8.3
     )
 
@@ -358,118 +402,157 @@ def build_paper():
     p_kw.paragraph_format.left_indent = Cm(0.40); p_kw.paragraph_format.right_indent = Cm(0.40)
     p_kw.paragraph_format.space_before = Pt(0); p_kw.paragraph_format.space_after = Pt(3)
     set_run_font(p_kw.add_run("关键词  "), cn="黑体", en="Times New Roman", size_pt=8.4, bold=True)
-    add_rich_text(p_kw, "光弹法；机器学习；白光洗白；条纹频率；载荷反演", cn="宋体", en="Times New Roman", size_pt=8.3)
-    add_thin_divider(doc, space_before=1.0, space_after=3.0)
+    add_rich_text(p_kw, "光弹性法；机器学习；白光洗白；条纹频率；载荷反演", cn="宋体", en="Times New Roman", size_pt=8.3)
+    add_thin_divider(doc, space_before=1.0, space_after=3.5)
 
     switch_columns(doc, num_cols=2)
 
+    # 1 引言
     add_h1(doc, "1  引言")
     add_body_p(
         doc,
-        "将透明双折射试样置于圆偏振白光场中受压，内部应力分布会呈现为彩色干涉条纹，外力越大条纹越密^{[1-4]}。传统定量测力需人工逐级数条纹或依赖单色相移装置^{[2]}；近年来，将单帧彩色照片直接送入机器学习模型（如卷积网络 PhotoelastNet^{[8]} 或颗粒力学像素梯度法 *G*^{2} = ⟨|∇*I*|^{2}⟩^{[6,7]}）实现免判级测力成为新方向。然而在低成本白光桌面实验中，纯数据驱动模型存在两大突出瓶颈：（1）**光照敏感**：依赖原始亮度或颜色的回归模型在灯光略微变暗或存在环境杂散光时误差即暴涨数十倍；（2）**高阶白光洗白与分布外失效**：当条纹超过 4 级后，红绿蓝多波长干涉错位抵消使画面发白模糊（“洗白”效应^{[5]}），导致普通像素梯度随外载反向下降；同时树模型受叶节点上限约束无法突破训练极值，深度学习遇未见高密度条纹或全新试样形状时亦大幅退化。"
+        "透明双折射材料受力后会产生暂态光学各向异性，置于偏振光场中即可呈现与内部应力分布对应的彩色干涉条纹^{[1-4]}。外加载荷越大，条纹级数越高、排布越密集。传统定量测力依赖单色相移装置或人工逐级数条纹^{[2]}，操作较为繁琐。近年来，研究者尝试将单帧彩色光弹图像直接输入卷积神经网络 PhotoelastNet^{[8]}，或采用颗粒力学中常用的像素强度梯度平方法 {{g2_def}}^{[6,7]}，以实现免人工判级的自动测力。"
     )
     add_body_p(
         doc,
-        "为此，本文基于大学物理光弹原理构造可同时约去亮度与洗白衰减的物理特征——振幅归一化条纹频率 *k̄*，在公开多试样基准集与自建洗白圆盘实测集上系统对比四类代表性机器学习范式，明确其在量程内插、超量程外推、未知新几何与跨设备变光照下的适用边界。"
+        "然而，在采用普通白光面光源与消费级彩色相机的低成本桌面实验中，纯数据驱动方法存在两类突出的物理限制。一方面，原始像素亮度与颜色统计量直接正比于光源强度，背光略微变暗或混入环境杂散光都会引起预测结果大幅偏离。另一方面，白光包含连续宽光谱，当条纹级数超过 4 级后，不同波长的明暗条纹错位抵消，画面对比度急剧下降并趋于灰白^{[5]}，这一现象称为白光洗白。洗白效应不仅会使传统像素梯度随外载反向下降，还会放大黑盒模型在超量程外推与跨试样泛化中的失效风险。"
+    )
+    add_body_p(
+        doc,
+        "为此，本文从基础光弹性物理出发，构造了对光源亮度与洗白衰减均不敏感的振幅归一化条纹频率 {{kbar}}。在此基础上，本文在公开多试样数据集与自建高阶洗白圆盘实测数据上，系统比较了四类典型机器学习模型在量程内插、超量程外推、未知几何泛化及光度扰动下的表现，从而清晰界定各类方法的适用边界。"
     )
 
-    add_h1(doc, "2  物理机理与机器学习方法")
-    add_h2(doc, "2.1  白光洗白梯度反转与“约分”条纹频率 *k̄*")
-    add_body_p(doc, "厚度 *t*、材料条纹值 *f*_{σ} 的受力试样在圆偏振光路（图 1(a)）下消去等倾线后，主应力差与等差条纹级数 *N*（线弹性区内全场 *N* ∝ *F*）及暗/明场单色透射光强满足^{[1,2]}：")
-    add_single_col_equation(doc, m_var("N") + m_op("=") + m_frac(m_var("t"), m_sub(m_var("f"), m_var("σ"))) + m_delim(m_sub(m_var("σ"), m_txt("1")) + m_op("−") + m_sub(m_var("σ"), m_txt("2"))), 1)
-    add_single_col_equation(doc, m_sub(m_var("I"), m_txt("暗")) + m_op("=") + m_sub(m_var("I"), m_txt("0")) + m_sup(m_txt("sin"), m_txt("2")) + m_delim(m_var("πN")) + m_txt(",  ") + m_sub(m_var("I"), m_txt("明")) + m_op("=") + m_sub(m_var("I"), m_txt("0")) + m_sup(m_txt("cos"), m_txt("2")) + m_delim(m_var("πN")), 2)
-    add_body_p(doc, "在白光照明下，低阶区（*N* < 3）三色条纹错开呈鲜艳彩虹；高阶区（*N* ≥ 4）不同波长明暗交错抵消，各通道对比度振幅 *A*(*N*) 剧烈衰减并趋近灰白均值 0.5（图 1(c)）^{[5]}。将去直流交流条纹记作局部余弦波 *c*_{AC}(*x*) ≈ *A*(*I*_{0}, *N*)cos(*kx*)（空间频率 *k* = 2*π*|∂*N*/∂*x*| 严格正比于外载 *F*），对空间求导得：")
-    add_single_col_equation(doc, m_frac(m_txt("∂") + m_sub(m_var("c"), m_txt("AC")), m_txt("∂") + m_var("x")) + m_op("≈") + m_txt("−") + m_var("A") + m_delim(m_sub(m_var("I"), m_txt("0")) + m_txt(",") + m_var("N")) + m_var("k") + m_txt("sin") + m_delim(m_var("kx")), 3)
-    add_body_p(doc, "可见普通梯度幅值 ∝ *A*(*I*_{0}, *N*) · *k*。进入高阶洗白区后，对比度 *A*(*N*) 的下降压过频率 *k* 的增长，导致梯度随外载反常下跌！图 1(d) 的对压圆盘白光仿真（中心级数 *N*_{0} = 8*P*/(*πDf*_{σ})^{[1,3]}）证实：传统 √⟨*G*^{2}⟩ 与未归一化颜色梯度分别在 *N*_{0} = 3.5 与 5.0 处见顶翻转，高阶区与载荷呈强负相关（*r* = −0.98 / −0.99）。")
-    add_body_p(doc, "破解方法极其直观：将交流条纹空间梯度均方根（RMS）除以其自身振幅均方根，直接“约去”振幅 *A*(*I*_{0}, *N*)，定义**振幅归一化条纹频率** *k̄*：")
-    add_single_col_equation(doc, m_acc(m_var("k"), "\u0304") + m_op("=") + m_frac(m_txt("RMS") + m_delim(m_txt("∇") + m_sub(m_var("c"), m_txt("AC"))), m_txt("RMS") + m_delim(m_sub(m_var("c"), m_txt("AC")))) + m_op("∝") + m_var("F"), 4)
-    add_body_p(doc, "式 (4) 一举消除四类干扰：乘性光源亮度 *I*_{0} 分子分母精确约去；加性环境杂散光在红绿差分 *c* = *R* − *G* 与去直流中归零；明/暗场波形仅差负号，平方后完全一致；白光洗白衰减 *A*(*N*) 相互抵消，使 *k̄* 在 *N*_{0} = 0–14 全程单调线性增长（*r* = +0.984，圆盘自由边界侧翼清晰区 *k̄*_{flank} 更达 +0.994，图 1(d)）。")
+    # 2 物理原理与机器学习方法
+    add_h1(doc, "2  物理原理与机器学习方法")
+    add_h2(doc, "2.1  白光洗白与振幅归一化条纹频率 {{kbar}}")
+    add_body_p(doc, "设透明试样厚度为 *t*，材料条纹值为 *f*_{σ}。采用图 1(a) 所示圆偏振光路消去等倾线干扰后，试样主应力差 *σ*_{1} − *σ*_{2} 对应的等差条纹级数 *N*，以及单色光在暗场 *P* ⊥ *A* 与明场 *P* ∥ *A* 下的出射光强满足^{[1,2]}：")
+    add_single_col_equation(
+        doc,
+        m_var("N") + m_op("=") + m_frac(m_var("t"), m_sub(m_var("f"), m_var("σ")))
+        + m_txt("\u2009(") + m_sub(m_var("σ"), m_txt("1")) + m_op("−") + m_sub(m_var("σ"), m_txt("2")) + m_txt(")"),
+        1,
+    )
+    add_single_col_equation(
+        doc,
+        m_sub(m_var("I"), m_txt("暗")) + m_op("=") + m_sub(m_var("I"), m_txt("0")) + m_txt("\u2009")
+        + m_sup(m_txt("sin"), m_txt("2")) + m_txt("(") + m_var("π") + m_var("N") + m_txt("),   ")
+        + m_sub(m_var("I"), m_txt("明")) + m_op("=") + m_sub(m_var("I"), m_txt("0")) + m_txt("\u2009")
+        + m_sup(m_txt("cos"), m_txt("2")) + m_txt("(") + m_var("π") + m_var("N") + m_txt(")"),
+        2,
+    )
+    add_body_p(doc, "在线弹性范围内，试样全场的条纹级数 *N* 严格正比于外加载荷 *F*。在白光照明下，红、绿、蓝三通道各自接收一定带宽内的连续光谱。条纹级数低于 3 级时，三色干涉峰错开，彩色条纹清晰鲜艳；当级数升至 4 级以上后，通道内不同波长的明暗条纹相互抵消，光强振荡振幅 *A*(*N*) 迅速衰减并趋近于 0.5，如图 1(c) 所示^{[5]}。")
+    add_body_p(doc, "为说明洗白对梯度法的影响，可将去直流后的局部条纹近似写为余弦波 *c*_{AC}(*x*) ≈ *A*(*I*_{0}, *N*)cos(*kx*)。其中振幅 *A* 同时受光源亮度 *I*_{0} 与洗白衰减影响，而条纹空间频率 *k* = 2*π*|∂*N*/∂*x*| 严格正比于外加载荷 *F*。对空间坐标求一阶导数可得：")
+    add_single_col_equation(
+        doc,
+        m_frac(m_txt("∂") + m_sub(m_var("c"), m_txt("AC")), m_txt("∂") + m_var("x"))
+        + m_op("≈") + m_txt("−") + m_var("A") + m_txt("(") + m_sub(m_var("I"), m_txt("0")) + m_txt(", ") + m_var("N") + m_txt(")\u2009")
+        + m_var("k") + m_txt("\u2009sin(") + m_var("k") + m_var("x") + m_txt(")"),
+        3,
+    )
+    add_body_p(doc, "由式 (3) 可见，未归一化梯度幅值正比于衰减振幅 *A* 与条纹频率 *k* 的乘积。在低阶区 *A* 基本不变，梯度随外载线性上升；一旦进入高阶洗白区，*A* 的下降速度超过 *k* 的上升速度，梯度幅值反而随外载增大而单调下降。图 1(d) 给出了径向受压实心圆盘的白光仿真结果，圆盘中心理论级数满足 *N*_{0} = 8*P*/(*πDf*_{σ})^{[1,3]}。可以看出，传统灰度强度梯度 {{sqrt_g2}} 与未归一化颜色梯度分别在中心级数为 3.5 与 5.0 处见顶翻转，此后高阶区与载荷呈强负相关，相关系数分别低至 −0.980 与 −0.992。")
+    add_body_p(doc, "破解上述反转的关键在于将振幅 *A* 消去。取交流条纹空间梯度均方根 RMS 与条纹信号自身振幅均方根之比，即可定义振幅归一化条纹频率 {{kbar}}：")
+    add_single_col_equation(
+        doc,
+        m_acc(m_var("k")) + m_op("=")
+        + m_frac(
+            m_txt("RMS(∇") + m_sub(m_var("c"), m_txt("AC")) + m_txt(")"),
+            m_txt("RMS(") + m_sub(m_var("c"), m_txt("AC")) + m_txt(")"),
+        )
+        + m_op("∝") + m_var("F"),
+        4,
+    )
+    add_body_p(doc, "式 (4) 在分子与分母中同时消去了乘性光源亮度 *I*_{0} 与白光洗白振幅 *A*(*N*)。采用红绿拮抗色差分 *c* = *R* − *G* 并作局部去直流处理后，加性环境杂散光也随之归零。同时，明场与暗场的交流波形仅差一负号，平方取均方根后二者完全等价。图 1(d) 的仿真结果表明，{{kbar}} 在中心级数 0 至 14 全程保持单调线性增长，相关系数达 +0.984；而在圆盘自由边界附近仍保持低阶清晰条纹的侧翼区，侧翼频率 {{kflank}} 在高阶区的相关性可达 +0.994。")
 
     switch_columns(doc, num_cols=1)
-    add_figure_inline(doc, "fig1_physics_washout_kbar.png", "图 1  白光圆偏振光路、代表性试样、白光 RGB 高阶洗白衰减及传统梯度反转 vs 归一化条纹频率 *k̄* 仿真验证", width_cm=17.0, space_before=1.5, space_after=2.0)
+    add_figure_inline(
+        doc,
+        "fig1_physics_washout_kbar.png",
+        "图 1  白光圆偏振光弹光路及高阶洗白机理仿真。（a）圆偏振光路与反演流程；（b）公开集 MultiPolar 与自建圆盘代表性试样；（c）白光 RGB 三通道干涉叠加与对比度衰减包络 *A*(*N*)；（d）传统梯度与振幅归一化条纹频率 {{kbar}} 随中心级数 *N*_{0} 的演化对比",
+        width_cm=16.0, space_before=1.5, space_after=2.0,
+    )
     switch_columns(doc, num_cols=2)
 
-    add_h2(doc, "2.2  实验数据与四大机器学习对比框架")
-    add_body_p(doc, "实验采用两套互补数据（图 1(b)）：（1）**公开多试样集 MultiPolar**^{[9]}，含 9 类连续加载试样（暗场方板圆孔 Exp 1、暗/明场圆盘孔 Exp 2/3、明场实心圆盘 Exp 4 及 5 类仿生多孔盘 Exp 5–9），原始 6,480 帧经相邻帧底噪阈值剔除首尾空行程/停机死帧并抽取显著演化锚点后，精炼为 **719 帧**高质量样本（载荷目标为有效加载进度 0–100% FS）；（2）**自建高阶洗白对压圆盘实拍集**，由普通彩色相机采集 9 帧阶梯加载暗场白光照片（传感器增量读数 *F* ∈ [48, 708]，因夹持预紧力初始中心已达约 4 级，满载逾 7 级严重发白），采用单图百分位阈值独立分割圆盘，在仍保持 1–3 级清晰彩纹的左右侧翼提取单标量 *k̄*_{flank}（高通去趋势窗宽 *W* = 115 px）。")
-    add_body_p(doc, "为避免同质模型堆砌，本文对比最具代表性的 **“3 主力 + 1 反面对照”** 机器学习架构：（1）**Baseline（反面对照）**：直接输入未归一化 RGB/HSV/灰度均值与方差的线性回归；（2）**Physics-Ridge（主力物理线性）**：以 *P*_{95} 归一化色相直方图、拮抗色梯度、频谱/截线全变分及 2D *k̄* 等光照不变物理特征训练 *L*_{2} 岭回归；（3）**GBDT（主力表格树集成）**^{[10]}：输入相同物理特征的梯度提升决策树（实测随机森林与 LightGBM 规律高度一致）；（4）**2D-CNN（主力深度学习）**：输入 *P*_{95} 亮度归一化紧致裁剪图像（9 类联合扩展为 7 通道）的 4 层轻量卷积网络。")
-    add_body_p(doc, "评测严格按连续载荷段整段留出以杜绝相邻帧泄漏。面向新加工多孔试样孔缘残余条纹干扰，引入**单帧空载清零**（仅拍 1 张空载图作特征差分消除零点偏置）：")
-    add_single_col_equation(doc, m_txt("Δ") + m_bvar("x") + m_delim(m_var("F")) + m_op("=") + m_bvar("x") + m_delim(m_var("F")) + m_op("−") + m_bvar("x") + m_delim(m_txt("0")), 5)
-    add_body_p(doc, "面向未知材料条纹值的新设备迁移，只需采集任意两个已知载荷点进行一次直线定标即可免重训换算真实载荷。")
+    add_h2(doc, "2.2  实验数据与对比模型")
+    add_body_p(doc, "本文采用两套互补实验数据，典型试样如图 1(b) 所示。第一套为公开光弹性基准数据集 MultiPolar^{[9]}，涵盖中心圆孔方板 Exp 1、暗场与明场中心孔圆盘 Exp 2 与 Exp 3、明场实心圆盘 Exp 4 以及 5 种仿生多孔圆盘 Exp 5 至 Exp 9，原始共 6,480 帧。先根据相邻帧底噪阈值剔除首尾静止死帧，再按光学变化量抽取代表性锚点帧，最终精炼为 719 帧高质量样本，回归目标为有效加载区间内 0 至 100% 的无量纲载荷进度。第二套为课题组自建暗场白光对压圆盘实测集，采用普通彩色相机采集 9 帧阶梯加载图像，力传感器增量读数范围为 48 至 708。因初始夹持预紧力较大，最小载荷下圆盘中心已约达 4 级，满载时超过 7 级并显著发白，左右侧翼则始终保持 1 至 3 级清晰彩纹；我们对单帧图像采用百分位自适应阈值独立分割圆盘，并在侧翼区提取单标量 {{kflank}}。")
+    add_body_p(doc, "实验系统比较了四类代表性回归模型。第一类为原始颜色线性回归模型 Baseline，直接输入未归一化的 RGB、HSV 及灰度均值与标准差，作为无物理约束的基准对照。第二类为物理引导岭回归模型 Physics-Ridge，输入经 95% 亮度分位 *P*_{95} 归一化的色相直方图、拮抗色梯度、空间频谱与截线全变分以及二维 {{kbar}} 特征，采用 *L*_{2} 正则化线性回归。第三类为梯度提升决策树 GBDT^{[10]}，输入相同的光照不变物理特征，代表非线性表格树集成方法；预实验表明随机森林与 LightGBM 的精度规律及封顶行为与 GBDT 一致，故下文以 GBDT 为代表。第四类为端到端二维卷积神经网络 2D-CNN，直接输入经 *P*_{95} 亮度归一化的试样裁剪图像，由 4 层卷积与空间池化构成。")
+    add_body_p(doc, "全部交叉验证均按连续载荷段整段留出，以杜绝相邻帧相似造成的数据泄漏。面对新加工多孔试样孔缘自带的残余应力条纹，本文引入单帧空载清零处理，即仅拍摄 1 张空载图像并作特征差分来消除零点偏置：")
+    add_single_col_equation(
+        doc,
+        m_txt("Δ") + m_bvar("x") + m_txt("(") + m_var("F") + m_txt(")") + m_op("=")
+        + m_bvar("x") + m_txt("(") + m_var("F") + m_txt(")") + m_op("−") + m_bvar("x") + m_txt("(0)"),
+        5,
+    )
+    add_body_p(doc, "当公开集预训练模型迁移至材料条纹值未知的新装置时，只需采集两个已知载荷点的图像建立直线映射，即可完成跨设备定标。")
 
-    add_h1(doc, "3  实验结果与机器学习适用边界")
-    add_h2(doc, "3.1  单试样（Exp 1）：题库内插 CNN 夺冠 vs 超量程外推“三岔口”")
-    add_body_p(doc, "在中心圆孔方板 Exp 1（96 帧，满量程 693 步）上开展 7 折连续段留出内插（84 帧）及超量程高载外推（仅用前 75% 即 1–526 步训练，预测 533–693 步），结果见图 2 与表 1。")
+    # 3 实验结果与分析
+    add_h1(doc, "3  实验结果与分析")
+    add_h2(doc, "3.1  公开数据集上的内插、外推与跨几何泛化")
+    add_body_p(doc, "表 1 汇总了四类模型在 MultiPolar 公开集上的四项核心评测结果，包括单试样 Exp 1 的 7 折连续段留出内插与前 75% 载荷步训练后的高载外推，以及全 9 类试样的 4 折联合反演与 5 折未知多孔盘零样本泛化，简称 LOSO。图 2 则直观展示了超量程外推与跨几何零样本两项分布外任务的对比。")
+
+    switch_columns(doc, num_cols=1)
     add_three_line_table(
         doc,
-        "表 1  Exp 1 单试样内插与超量程外推（533–693 步）对比",
-        ["模型配置", "内插 *R*^{2}", "内插 MAE", "外推 MAE", "外推 *r*"],
+        "表 1  四类模型在 MultiPolar 公开集上的核心评测结果汇总",
+        ["模型名称", "Exp 1 内插 MAE", "Exp 1 外推 MAE", "9 类联合 MAE", "未知多孔 LOSO MAE"],
         [
-            ["Baseline (原始颜色)", "0.9969", "8.78 (1.3%)", "25.30∗", "+0.928∗"],
-            ["原 Physics-Ridge (无*k̄*)", "0.9949", "10.27 (1.5%)", "68.77", "+0.659"],
-            ["**Physics-Ridge (+*k̄*)**", "**0.9988**", "**4.78 (0.69%)**", "**23.89**", "**+0.980**"],
-            ["Boosting: GBDT", "0.9945", "10.53 (1.5%)", "224.87", "−0.907"],
-            ["端到端 2D-CNN", "**0.9997**", "**2.16 (0.31%)**", "343.23", "−0.970"],
+            ["Baseline", "8.78 步 (1.27% FS)", "25.30 步∗", "11.33% FS", "—"],
+            ["Physics-Ridge (无 {{kbar}})", "10.27 步 (1.48% FS)", "68.77 步 (*r* = 0.66)", "4.72% FS", "9.44% FS (*R*^{2} = 0.80)"],
+            ["Physics-Ridge (+{{kbar}})", "4.78 步 (0.69% FS)", "23.89 步 (*r* = 0.98)", "4.72% FS", "9.07% FS (*R*^{2} = 0.81)"],
+            ["GBDT", "10.53 步 (1.52% FS)", "224.87 步 (封顶 ≤ 504)", "3.71% FS", "11.04% FS (*R*^{2} = 0.72)"],
+            ["2D-CNN", "2.16 步 (0.31% FS)", "343.23 步 (分布外退化)", "1.08% FS", "16.02% FS (*R*^{2} = 0.47)"],
         ],
-        col_widths_cm=[3.25, 1.10, 1.75, 1.25, 1.15],
-        font_pt=7.2,
-        note_text="注：误差为载荷步（括号为 %FS）；∗ 仅恒定光照下巧合有效，遇变光即崩。",
-        space_before=2.0, space_after=2.0,
+        col_widths_cm=[3.60, 3.25, 3.85, 2.70, 3.90],
+        font_pt=7.5,
+        note_text="注：Exp 1 满量程为 693 步，外推训练上限为 526 步；LOSO 均采用单帧空载清零；标 ∗ 者仅在恒定光照下成立。",
+        space_before=1.5, space_after=2.0,
     )
-    add_body_p(doc, "结果揭示清晰分化：（1）**物理特征互补增益**：普通灰度均值因周期折叠失效（*r* = 0.07）；孔周梯度在中低载线性度高（*r* = 0.971）但在高载趋缓，而 *k̄* 在高载区持续线性攀升（*r* = 0.882，图 2(a)），融入 *k̄* 使 Physics-Ridge 内插误差减半至 **4.78 步（0.69% FS）**、外推误差骤降 **64.9%** 至 **23.89 步**（*r* = 0.980）；（2）**题库内插 2D-CNN 碾压第一**：误差仅 **2.16 步（0.31% FS）**；（3）**超量程外推呈现经典“三岔口”**（图 2(c)）：跨过 526 步训练上限后，GBDT 因决策树叶节点输出不能超过训练最大值而**严格封顶在 503.5 步以下**；2D-CNN 面对未见过的高密度条纹发生分布外（OOD）向下退化（MAE = 343.2）；唯有具备线性物理归纳偏置的 Physics-Ridge (+*k̄*) 稳健穿透训练边界。")
-
-    switch_columns(doc, num_cols=1)
-    add_figure_inline(doc, "fig2_exp1_interp_extrap.png", "图 2  Exp 1 物理特征互补、量程内插精度对比（CNN 最优）及超量程外推“三岔口”分化（物理模型胜出）", width_cm=17.0, space_before=1.0, space_after=2.0)
+    add_figure_inline(
+        doc,
+        "fig2_ml_boundaries.png",
+        "图 2  超越训练分布时的机器学习模型边界对比。（a）单试样 Exp 1 在 526 步训练上限之后的超量程高载外推预测曲线；（b）5 折未知多孔圆盘零样本泛化在无空载清零与单帧空载清零下的平均 MAE 对比",
+        width_cm=16.0, space_before=1.0, space_after=2.0,
+    )
     switch_columns(doc, num_cols=2)
 
-    add_h2(doc, "3.2  9 类多试样：已知几何联合反演 vs 未知多孔零样本反转")
-    add_body_p(doc, "将测试扩展至 MultiPolar 全部 9 类异构试样（719 帧），对比同分布 9 类联合 4 折反演（574 测试帧）与 5 折未知多孔盘零样本泛化（LOSO，轮流整盘留出 Exp 5–9 中 1 种全新孔洞排布试样），结果见图 3 与表 2。")
-    add_three_line_table(
+    add_body_p(doc, "表 1 与图 2 清晰地揭示了“分布内最优”与“分布外最优”之间的系统性转换。首先，在已知试样与训练量程内部，端到端 2D-CNN 凭借对局部彩色条纹空间结构的精细表征取得最高反演精度：在 Exp 1 上内插平均绝对误差低至 2.16 步，仅占满量程的 0.31%；在 9 类异构试样联合反演中全局误差也仅为 1.08%。相比之下，Baseline 因同时混入明场与暗场试样、光强变化方向相反，9 类联合误差上升至 11.33%。")
+    add_body_p(doc, "然而，一旦测试载荷超出 526 步的训练上限，各类模型的表现发生剧烈分化，如图 2(a) 所示。GBDT 受限于决策树叶节点无法输出大于训练极值的结果，预测值严格停滞在 503.5 步以下，外推误差高达 224.87 步。2D-CNN 面对训练中从未出现的高密度条纹发生严重的分布外退化，预测值反向回落，误差达 343.23 步。反观 Physics-Ridge，由于融合了在高载区持续线性递增的二维 {{kbar}} 特征，不仅将 Exp 1 内插误差由 10.27 步减半至 4.78 步，更将超量程外推误差大幅降低了 64.9% 至 23.89 步，外推趋势相关系数达到 +0.980。")
+    add_body_p(doc, "在从未见过的全新多孔圆盘零样本测试中，同样的角色反转再次出现，如图 2(b) 所示。若不作空载清零，所有模型都会受到试样孔缘加工残余条纹的干扰而失效，决定系数均不高于 0.14。按式 (5) 引入单帧空载清零后，2D-CNN 因对训练试样的特定孔洞空间排布产生过拟合，零样本平均误差仍达 16.02%；GBDT 为 11.04%；而基于物理特征的 Physics-Ridge (+{{kbar}}) 取得了最低误差 9.07%，决定系数提升至 0.811。此外，在仅用明场圆盘 Exp 3 训练并直接预测暗场圆盘 Exp 2 的跨偏振场测试中，Baseline 相关系数跌至 −0.19，而物理回归模型无需暗场标定即取得 8.65% 的误差，线性相关性达 +0.947。")
+
+    add_h2(doc, "3.2  自建高阶洗白圆盘实测与光度扰动验证")
+    add_body_p(doc, "图 3 给出了自建 9 帧高阶洗白对压圆盘的实测验证结果。随着外加载荷由 132 增至 708，圆盘中心区严重发白，未归一化像素梯度随载荷单调下降，与真实载荷呈显著负相关，相关系数为 −0.941，如图 3(a) 所示。与之相反，在左右自由边界侧翼清晰区提取的单标量 {{kflank}} 有效消去了洗白衰减振幅，与载荷的相关系数达到 +0.9971。更值得关注的是，直接在公开集 MultiPolar 全部 719 帧上训练得到的物理回归模型未经任何微调，对自建装置单帧图像的零样本输出相关性也高达 +0.9982。")
+    add_body_p(doc, "由于实测样本仅有 9 帧，无法从头训练 2D-CNN。在 9 折留一盲测中，单标量 {{kflank}} 与融合公开集迁移特征的 Transfer-Physics 模型的平均绝对误差分别为 15.10 与 16.44，仅占满量程 708 的 2.13% 与 2.32%，较 GBDT 的 47.20 降低了 65% 以上。进一步仅用载荷不超过 472 的前 7 帧训练以预测高载洗白的 583 与 708 两帧，结果如图 3(b) 所示：GBDT 预测值再次封顶在 471.8，外推误差高达 173.7；而 Transfer-Physics 将满载 708 预测为 712.8，外推平均误差仅 21.1，单标量 {{kflank}} 的外推误差亦为 40.8。")
+    add_body_p(doc, "为检验各模型在非受控光照下的鲁棒性，我们在仅用正常光照训练的条件下，对测试图像分别施加 70% 与 40% 屏幕降亮、+15 与 +35 灰阶环境杂散光以及 ±15% 暖冷色温漂移，结果如图 3(c) 所示。恒定光照下表现较好的 Baseline，其正常留一误差为 14.17，但在 40% 降亮下误差暴涨至 960.5，增大 67.6 倍；在 +35 杂散光下误差升至 703.4，增大 49.5 倍。相比之下，单标量 {{kflank}} 在全部 7 种光照扰动下误差始终稳定在 14.82 至 16.64 之间，且对加性杂散光呈现零漂移特性；即便额外注入标准差为 15 灰阶的重度读出噪声，其相关性仍保持在 0.993。最后，直接调用公开集预训练物理模型，在新设备上任取跨度不低于 30% 量程的两个已知载荷点做直线定标，穷举全部 22 组达标组合后，其余 7 帧的平均盲测误差稳定在 15.89，即满量程的 2.24%。")
+
+    switch_columns(doc, num_cols=1)
+    add_figure_inline(
         doc,
-        "表 2  MultiPolar 9 类联合反演与未知多孔盘 LOSO 零样本对比",
-        ["模型名称", "联合 *R*^{2}", "联合 MAE", "LOSO 无清零", "LOSO 清零"],
-        [
-            ["Baseline (原始)", "0.5662", "11.33%", "—", "—"],
-            ["**Physics-Ridge (+*k̄*)**", "0.9197", "4.72%", "20.91%", "**9.07% / 0.811**"],
-            ["Boosting: GBDT", "0.9312", "3.71%", "18.06%", "11.04% / 0.724"],
-            ["Universal 2D-CNN", "**0.9910**", "**1.08%**", "21.96%", "16.02% / 0.467"],
-        ],
-        col_widths_cm=[2.65, 1.10, 1.25, 1.45, 2.05],
-        font_pt=7.2,
-        note_text="注：误差为 %FS；LOSO 清零列为 MAE / *R*^{2}（无 *k̄* 物理回归为 9.44%）。",
-        space_before=2.0, space_after=2.0,
+        "fig3_real_disk_validation.png",
+        "图 3  自建高阶洗白对压圆盘实测验证结果。（a）未归一化梯度、{{kflank}} 与 MultiPolar 零样本输出随载荷的变化，插图为 *F* = 708 时的侧翼与中心洗白分区；（b）高载洗白区超量程外推，训练上限 *F* = 472；（c）三轴光度扰动下的跨光照留一 MAE 对比",
+        width_cm=16.2, space_before=1.2, space_after=1.8,
     )
-    add_body_p(doc, "两项测试呈现彻底的**“内插冠军 vs 泛化冠军角色反转”**：（1）在见过的 9 类试样联合反演中，7 通道 Universal 2D-CNN 以 **1.08% FS**（多孔盘均值仅 0.52%）横扫全场，而 Baseline 因同时混入明场与暗场亮暗反相，误差崩塌至 11.33%；（2）跨入从未见过的全新多孔形状（LOSO），不做空载清零时所有模型均因加工残余条纹集体失效（*R*^{2} ≤ 0.14）；按式 (5) 引入单帧 *F* = 0 空载清零后，2D-CNN 因死记硬背训练试样的孔洞空间位置泛化最差（16.02%），GBDT 居中（11.04%），而 **Physics-Ridge (+*k̄*) 以 9.07% MAE（*R*^{2} = 0.811）反超夺冠**！此外，在明场 Exp 3 直接零样本预测暗场 Exp 2 的跨偏振场测试中，Baseline 完全失效（反向 *r* = −0.19），而物理模型无需暗场标定即达 8.65% 误差（*r* = +0.947）。")
-
-    switch_columns(doc, num_cols=1)
-    add_figure_inline(doc, "fig3_all9_and_loso.png", "图 3  MultiPolar 全 9 类试样联合反演（CNN 最优）与 5 折未知多孔盘零样本泛化（物理模型反超 CNN）", width_cm=16.8, space_before=1.0, space_after=2.0)
-    switch_columns(doc, num_cols=2)
-
-    add_h2(doc, "3.3  自建高阶洗白圆盘：实测反转破解、抗光照漂移与跨设备迁移")
-    add_body_p(doc, "在自建 9 帧高阶洗白对压圆盘实拍照片上，上述物理机理与模型边界获直接实测验证（图 4）：（1）**实测梯度反转与 *k̄* 破局**（图 4(a)）：载荷由 132 增至 708 时，圆盘中心严重发白导致普通像素梯度单调下跌（***r* = −0.941**）；而侧翼清晰区单标量 *k̄*_{flank} 约去洗白振幅，将相关性一举逆转为 **+0.9971**，完全未见过自建硬件的 MultiPolar 719 帧预训练物理模型零样本输出相关性更达 **+0.9982**！（2）**小样本留一与高载洗白外推**（图 4(b)–(c)）：9 帧样本无法训练 2D-CNN；单标量 *k̄*_{flank} 与跨设备融合模型 Transfer-Physics 的 9 折留一 MAE 仅 **15.10（2.13% FS）**与 **16.44（2.32% FS）**，较 GBDT（47.20）降低 65% 以上；仅用 *F* ≤ 472 训练预测高载洗白的 583 与 708 时，GBDT 再次水平封顶于 471.8（外推 MAE = 173.7），而 **Transfer-Physics 将 708 精准预测为 712.8（外推 MAE 仅 21.1，降 8.2 倍）**。")
-    add_body_p(doc, "（3）**三轴光度扰动拆穿基线假象**（图 4(d)）：仅在正常光照下训练，测试图施加屏幕降亮（70%/40%）、环境杂散光（+15/+35 灰阶）与白平衡色温偏移（±15%）。恒定光照下看似准确的 Baseline（14.17）在 40% 降亮下暴涨 **67.6 倍至 960.5**、+35 杂散光下暴涨 **49.5 倍至 703.4**；反观单标量 *k̄*_{flank} 全程稳如磐石（**14.82–16.64，加性杂散光漂移精确为 0.00**），且额外注入重度相机噪声 *σ*_{n} = 15 后相关性仍保持 0.993。（4）**跨设备极简两点标定**：直接调用 MultiPolar 719 帧预训练物理模型，在新设备上无需重训，任取跨度 ≥ 30% 量程的两个已知载荷点做线性定标（穷举 22 组达标组合），在其余 7 帧上平均盲测误差稳定低至 **2.24% FS**。综合全文三大考场，表 3 给出四大机器学习范式的适用边界与工程选型指南。")
-
-    switch_columns(doc, num_cols=1)
-    add_figure_inline(doc, "fig4_real_disk_validation.png", "图 4  自建高阶洗白圆盘实测验证：（a）梯度反转与 *k̄*/零样本解调；（b）9 折留一；（c）高载洗白外推；（d）三轴光度扰动", width_cm=16.2, space_before=1.0, space_after=1.8)
     add_three_line_table(
         doc,
-        "表 3  白光光弹性载荷反演四大机器学习范式适用边界与工程选型指南",
-        ["模型范式", "量程内插精度", "光照/洗白鲁棒", "超量程外推", "跨几何/跨设备泛化", "推荐适用场景"],
+        "表 2  白光光弹性载荷反演四类机器学习模型性能特征与适用范围汇总",
+        ["模型类别", "量程内插精度", "光照与洗白鲁棒性", "超量程外推能力", "跨几何与跨设备泛化", "适用场景"],
         [
-            ["Baseline (原始颜色)", "高（仅冻结光照）", "极差（崩塌 50–68×）", "伪外推（变光崩）", "极差（明暗场冲突）", "仅作反面对照，工程禁用"],
-            ["**Physics-Ridge (+*k̄*)**", "高（0.69% FS）", "**极强（*k̄* 零漂移）**", "**唯一稳健外推**", "**最优（LOSO 9.07% / 迁移 *r*=0.998）**", "变光照、高阶洗白、跨试样/跨设备两点标定"],
-            ["Boosting: GBDT", "中高（1.5–3.7%）", "强（物理归一化）", "失效（严格封顶）", "中等（LOSO 11.04%）", "中小样本表格非线性拟合（限已知量程内）"],
-            ["**端到端 2D-CNN**", "**最优（0.31%/1.08%）**", "强（*P*_{95} 归一化）", "失效（OOD 退化）", "弱（LOSO 16.02%）", "样本充足、试样与量程固定的高精度监测"],
+            ["Baseline", "较高（限恒定光照）", "弱（误差增大 50–68 倍）", "受光照条件限制", "弱（明暗场冲突）", "仅作基准对照"],
+            ["Physics-Ridge (+{{kbar}})", "高（0.69% FS）", "强（{{kbar}} 对杂散光零漂移）", "线性外推稳定", "最优（LOSO 9.07%，迁移 *r* = 0.998）", "变光照、高阶洗白及跨试样/跨设备标定"],
+            ["GBDT", "中高（1.5–3.7% FS）", "较强（物理归一化）", "受训练上限约束", "中等（LOSO 11.04%）", "已知量程内的中小样本表格回归"],
+            ["2D-CNN", "最高（0.31% / 1.08%）", "较强（*P*_{95} 归一化）", "分布外误差显著增大", "较弱（LOSO 16.02%）", "样本充足、试样与量程固定的高精度监测"],
         ],
         col_widths_cm=[2.75, 2.35, 2.75, 2.45, 3.35, 3.75],
-        font_pt=7.2, space_before=1.0, space_after=2.0,
+        font_pt=7.2, space_before=1.0, space_after=1.8,
     )
     switch_columns(doc, num_cols=2)
 
+    # 4 结论
     add_h1(doc, "4  结论")
-    add_body_p(doc, "（1）**振幅归一化条纹频率 *k̄* 破解光照漂移与白光洗白反转**：通过梯度 RMS 与振幅 RMS 相除直接约去光源亮度与洗白对比度衰减，在自建洗白圆盘上将普通梯度反转（*r* = −0.941）逆转为 +0.9971（单标量留一误差 2.13% FS），40% 降亮与 +35 杂散光下零漂移（Baseline 崩塌 50–68 倍）。")
-    add_body_p(doc, "（2）**机器学习模型存在清晰的“内插 vs 泛化”适用边界**：在零件与量程固定的训练分布内，2D-CNN 精度最优（0.31% / 1.08% FS）；但跨出训练分布后角色彻底反转——超量程外推中 GBDT 严格封顶、2D-CNN 退化，而 Physics-Ridge (+*k̄*) 误差骤降 64.9%；全新多孔零样本中结合单帧空载清零的 Physics-Ridge (+*k̄*) 以 9.07% MAE 反超 GBDT 与 CNN。")
-    add_body_p(doc, "（3）**公开集预训练物理模型可极简迁移至低成本桌面设备**：MultiPolar 预训练模型在自建圆盘上零样本相关达 0.9982，高载洗白外推 MAE 仅 21.1，配合跨度 ≥ 30% 量程的两点直线定标即可免重训稳定达 2.24% FS 测力精度。")
+    add_body_p(doc, "综合公开多试样数据集与自建高阶洗白圆盘的实验结果，表 2 归纳了四类机器学习范式的工程适用边界，本文得出以下三点主要结论：", space_after=1.2, line_spacing=1.15)
+    add_body_p(doc, "（1）基于空间导数与信号振幅之比构造的振幅归一化条纹频率 {{kbar_eq}}，在物理机理上同时消去了光源亮度与高阶白光洗白衰减振幅。在自建洗白圆盘上，侧翼单标量 {{kflank}} 将未归一化梯度与载荷的负相关 −0.941 改善为线性正相关 +0.9971，留一误差仅 2.13%，并在 40% 降亮与 +35 灰阶杂散光扰动下保持稳定。", space_after=1.2, line_spacing=1.15)
+    add_body_p(doc, "（2）不同机器学习模型在光弹载荷反演中具有清晰互补的适用范围。在试样与量程固定的训练分布内，2D-CNN 精度最高，单试样与 9 类联合误差分别低至 0.31% 与 1.08%。但跨越训练分布后，GBDT 受叶节点范围限制而封顶，2D-CNN 出现明显退化，而 Physics-Ridge (+{{kbar}}) 将单试样外推误差降低 64.9%，并结合单帧空载清零在未知多孔几何零样本测试中取得最低误差 9.07%。", space_after=1.2, line_spacing=1.15)
+    add_body_p(doc, "（3）公开数据集 MultiPolar 上预训练的物理引导模型具备良好的跨设备迁移能力，在自建圆盘上的严格单图零样本相关系数达 0.9982，高载洗白外推误差仅 21.1；配合跨度不低于 30% 量程的两点线性标定，即可免重训稳定达到 2.24% 的盲测精度。", space_after=1.5, line_spacing=1.15)
 
+    # 参考文献
     add_h1(doc, "参考文献")
     for r_txt in [
         "[1] Frocht M M. Photoelasticity: Volume I[M]. New York: John Wiley and Sons, 1941.",
@@ -485,44 +568,45 @@ def build_paper():
     ]:
         p = doc.add_paragraph(); p.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
         pf = p.paragraph_format; pf.left_indent = Pt(14); pf.first_line_indent = Pt(-14)
-        pf.line_spacing = 1.07; pf.space_before = Pt(0); pf.space_after = Pt(0.8)
+        pf.line_spacing = 1.05; pf.space_before = Pt(0); pf.space_after = Pt(0.5)
         set_run_font(p.add_run(r_txt), cn="宋体", en="Times New Roman", size_pt=7.4)
 
+    # English Title & Abstract
     switch_columns(doc, num_cols=1)
-    add_thin_divider(doc, space_before=2.5, space_after=2.5)
+    add_thin_divider(doc, space_before=2.5, space_after=2.0)
 
     p_et = doc.add_paragraph(); p_et.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_et.paragraph_format.space_before = Pt(1); p_et.paragraph_format.space_after = Pt(1.5); p_et.paragraph_format.keep_with_next = True
-    set_run_font(p_et.add_run("Physics-Informed Machine Learning for White-Light Photoelastic Load Inversion and Its Operating Boundaries"), cn="Times New Roman", en="Times New Roman", size_pt=9.6, bold=True)
+    p_et.paragraph_format.space_before = Pt(0.5); p_et.paragraph_format.space_after = Pt(1.2); p_et.paragraph_format.keep_with_next = True
+    set_run_font(p_et.add_run("Physics-Informed Machine Learning for White-Light Photoelastic Load Inversion and Its Operating Boundaries"), cn="Times New Roman", en="Times New Roman", size_pt=9.5, bold=True)
 
     p_ea = doc.add_paragraph(); p_ea.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_ea.paragraph_format.space_before = Pt(0); p_ea.paragraph_format.space_after = Pt(1.0); p_ea.paragraph_format.keep_with_next = True
-    add_rich_text(p_ea, "[Author Name]^{1)}   [Advisor Name]^{2)}", cn="Times New Roman", en="Times New Roman", size_pt=8.2)
+    p_ea.paragraph_format.space_before = Pt(0); p_ea.paragraph_format.space_after = Pt(0.8); p_ea.paragraph_format.keep_with_next = True
+    add_rich_text(p_ea, "[Author Name]^{1)}   [Advisor Name]^{2)}", cn="Times New Roman", en="Times New Roman", size_pt=8.0)
 
     p_eaff = doc.add_paragraph(); p_eaff.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p_eaff.paragraph_format.space_before = Pt(0); p_eaff.paragraph_format.space_after = Pt(2.5); p_eaff.paragraph_format.keep_with_next = True
+    p_eaff.paragraph_format.space_before = Pt(0); p_eaff.paragraph_format.space_after = Pt(2.0); p_eaff.paragraph_format.keep_with_next = True
     add_rich_text(p_eaff, "(1. Physics Experiment B01 Research Group, Tsinghua University, Beijing 100084, China; 2. Department of Physics, Tsinghua University, Beijing 100084, China)",
-                  cn="Times New Roman", en="Times New Roman", size_pt=7.5)
+                  cn="Times New Roman", en="Times New Roman", size_pt=7.4)
 
     p_eab = doc.add_paragraph(); p_eab.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     p_eab.paragraph_format.left_indent = Cm(0.25); p_eab.paragraph_format.right_indent = Cm(0.25)
-    p_eab.paragraph_format.line_spacing = 1.08; p_eab.paragraph_format.space_before = Pt(0); p_eab.paragraph_format.space_after = Pt(2.0)
-    set_run_font(p_eab.add_run("Abstract: "), cn="Times New Roman", en="Times New Roman", size_pt=7.8, bold=True, italic=True)
+    p_eab.paragraph_format.line_spacing = 1.07; p_eab.paragraph_format.space_before = Pt(0); p_eab.paragraph_format.space_after = Pt(1.8)
+    set_run_font(p_eab.add_run("Abstract: "), cn="Times New Roman", en="Times New Roman", size_pt=7.6, bold=True, italic=True)
     add_rich_text(
         p_eab,
-        "Machine learning load inversion from low-cost white-light photoelastic images suffers from illumination/stray-light drift and high-order white-light washout, which causes naive intensity gradients (*G*^{2}) to invert and black-box models to fail out-of-distribution. We introduce an amplitude-normalized fringe frequency *k̄* = RMS(∇*c*_{AC})/RMS(*c*_{AC}) that directly cancels backlight intensity and washout contrast decay, and benchmark four paradigms—raw-color Baseline, Physics-Ridge, GBDT, and 2D-CNN—across the public MultiPolar dataset (9 specimens, 719 frames) and an in-house washed-out Brazilian disk (load 48–708). While 2D-CNN leads in-range interpolation (0.31% FS single-specimen; 1.08% FS all-nine), performance reverses outside the training distribution: beyond the training ceiling, GBDT caps and 2D-CNN degrades whereas Physics-Ridge (+*k̄*) cuts extrapolation error by 64.9%; on unseen porous geometries with single-frame zero-load taring, Physics-Ridge (+*k̄*) outperforms GBDT and 2D-CNN (9.07% MAE); and on the washed-out disk, scalar flank *k̄*_{flank} reverses naive gradient breakdown (*r* = −0.941 to +0.9971; 2.13% FS LOOCV MAE) with virtually zero drift under 40% dimming and +35 stray light (Baseline collapses 50–68×), pairing with MultiPolar zero-shot transfer (*r* = 0.9982) and two-point calibration to achieve 2.24% FS cross-device accuracy.",
-        cn="Times New Roman", en="Times New Roman", size_pt=7.7, base_italic=True,
+        "Machine learning load inversion from low-cost white-light photoelastic images is constrained by illumination drift and high-order white-light washout, which causes conventional intensity gradients to invert and black-box models to degrade out-of-distribution. We introduce an amplitude-normalized fringe frequency {{kbar_eq}} that cancels both backlight intensity and washout contrast attenuation, and compare four representative models—raw-color Baseline, Physics-Ridge, GBDT, and 2D-CNN—on the public MultiPolar dataset and an in-house washed-out Brazilian disk. While 2D-CNN achieves the highest in-range accuracy, with 0.31% FS MAE on a single specimen and 1.08% FS across all nine specimens, performance reverses beyond the training distribution: GBDT saturates at the training maximum and 2D-CNN degrades sharply, whereas Physics-Ridge with {{kbar}} cuts extrapolation MAE by 64.9% and achieves the lowest zero-shot MAE of 9.07% on unseen porous geometries after single-frame zero-load taring. On the washed-out disk, scalar flank {{kflank}} restores linear correlation from −0.941 to +0.9971 with 2.13% FS LOOCV MAE and negligible drift under 40% dimming and +35 stray light, while MultiPolar zero-shot transfer paired with two-point linear calibration reaches 2.24% FS cross-device accuracy.",
+        cn="Times New Roman", en="Times New Roman", size_pt=7.5, base_italic=True,
     )
 
     p_ekw = doc.add_paragraph(); p_ekw.alignment = WD_ALIGN_PARAGRAPH.LEFT
     p_ekw.paragraph_format.left_indent = Cm(0.25); p_ekw.paragraph_format.right_indent = Cm(0.25)
     p_ekw.paragraph_format.space_before = Pt(0); p_ekw.paragraph_format.space_after = Pt(0)
-    set_run_font(p_ekw.add_run("Keywords: "), cn="Times New Roman", en="Times New Roman", size_pt=7.8, bold=True)
+    set_run_font(p_ekw.add_run("Keywords: "), cn="Times New Roman", en="Times New Roman", size_pt=7.6, bold=True)
     add_rich_text(p_ekw, "photoelasticity; machine learning; white-light washout; fringe frequency; load inversion",
-                  cn="Times New Roman", en="Times New Roman", size_pt=7.7, base_italic=True)
+                  cn="Times New Roman", en="Times New Roman", size_pt=7.5, base_italic=True)
 
     doc.save(OUT_DOCX)
-    print("Built 4-page two-column paper:", OUT_DOCX)
+    print("Built ultra-readable 3-fig 2-table paper:", OUT_DOCX)
 
 
 if __name__ == "__main__":
